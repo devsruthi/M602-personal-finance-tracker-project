@@ -72,14 +72,6 @@ class FinanceApp(tk.Tk):
         )
         style.configure("Item", padding=(6, 2, 6, 2))
         style.map("Treeview", background=[("selected", SELECTED)], foreground=[("selected", INK)])
-        style.configure("TLabelframe", background=CARD, bordercolor=LINE, lightcolor=LINE, darkcolor=LINE)
-        style.configure(
-            "TLabelframe.Label",
-            background=HEADER,
-            foreground="white",
-            font=("Helvetica", 12, "bold"),
-            padding=(8, 3),
-        )
         style.configure("TLabel", background=CARD, foreground=INK, font=("Helvetica", 12))
         style.configure("TEntry", fieldbackground=CARD, foreground=INK)
         style.configure("TCombobox", fieldbackground=CARD, foreground=INK, background=CARD)
@@ -213,29 +205,13 @@ class FinanceApp(tk.Tk):
         self.tree.bind("<<TreeviewSelect>>", self._on_select)
         self.after_idle(self._fit_columns)
         self.type_filter = tk.StringVar(value="All")
-        type_box = ttk.Combobox(
-            table_frame.header_canvas,
-            textvariable=self.type_filter,
-            values=("All",) + TRANSACTION_TYPES,
-            state="readonly",
-            width=12,
-            style="Header.TCombobox",
+        self._header_choice(
+            table_frame.header_canvas, self.type_filter, ("All",) + TRANSACTION_TYPES, 12, self._apply_type_filter
         )
-        type_box.bind("<<ComboboxSelected>>", lambda _event: self._apply_type_filter())
-        table_frame.header_canvas.create_window(0, 20, anchor="e", window=type_box, tags="control")
 
         chart_frame = self._section(self, "Spending chart", row=3, column=1, sticky="nsew", padx=(8, 16), pady=(0, 8))
         self.chart_var = tk.StringVar(value=CHART_CHOICES[0])
-        chart_box = ttk.Combobox(
-            chart_frame.header_canvas,
-            textvariable=self.chart_var,
-            values=CHART_CHOICES,
-            state="readonly",
-            width=22,
-            style="Header.TCombobox",
-        )
-        chart_box.bind("<<ComboboxSelected>>", lambda _event: self._draw_chart())
-        chart_frame.header_canvas.create_window(0, 20, anchor="e", window=chart_box, tags="control")
+        self._header_choice(chart_frame.header_canvas, self.chart_var, CHART_CHOICES, 22, self._draw_chart)
         self.figure = Figure(figsize=(5.2, 2.8), dpi=100, facecolor=CARD)
         self.canvas = FigureCanvasTkAgg(self.figure, master=chart_frame)
         chart_widget = self.canvas.get_tk_widget()
@@ -356,6 +332,14 @@ class FinanceApp(tk.Tk):
         body.grid(row=1, column=0, sticky="nsew")
         body.header_canvas = header
         return body
+
+    def _header_choice(self, canvas, variable, values, width, command):
+        """Put a dropdown at the right end of a green title bar."""
+        box = ttk.Combobox(
+            canvas, textvariable=variable, values=values, state="readonly", width=width, style="Header.TCombobox"
+        )
+        box.bind("<<ComboboxSelected>>", lambda _event: command())
+        canvas.create_window(0, 20, anchor="e", window=box, tags="control")
 
     def _round_rect(self, canvas, x1, y1, x2, y2, radius, **kwargs):
         radius = min(radius, (x2 - x1) / 2, (y2 - y1) / 2)

@@ -37,6 +37,8 @@ NO_EXPENSE_CHART_MESSAGE = (
 NO_TRANSACTION_CHART_MESSAGE = (
     "No transaction data available. Add income or expenses to view this chart."
 )
+SAFE = " Your transactions are not affected."
+BAD_RATE = "The exchange-rate service returned an unexpected response." + SAFE
 
 
 class FinanceError(Exception):
@@ -95,6 +97,46 @@ def categories_for(transaction_type):
     if transaction_type == "Income":
         return INCOME_CATEGORIES
     return EXPENSE_CATEGORIES
+
+
+def storage_error(error, action):
+    """Turn a file problem into a message the window can show."""
+    if isinstance(error, PermissionError):
+        message = f"Permission denied while {action} the transactions file."
+    elif isinstance(error, FileNotFoundError):
+        message = "The transactions file could not be found."
+    elif isinstance(error, UnicodeError):
+        message = "The transactions file must be UTF-8 text."
+    elif isinstance(error, csv.Error) and action == "reading":
+        message = "The transactions file could not be read. Check that it is a valid CSV file."
+    elif isinstance(error, csv.Error):
+        message = "The transactions file could not be saved."
+    elif action == "reading":
+        message = "The transactions file could not be read."
+    else:
+        message = "The transactions file could not be saved."
+    raise FinanceError(message) from error
+
+
+def api_error(error):
+    """Turn a Frankfurter failure into a message. The CSV file is left unchanged."""
+    if isinstance(error, requests.Timeout):
+        message = "The exchange rate is unavailable right now. The request timed out." + SAFE
+    elif isinstance(error, requests.ConnectionError):
+        message = (
+            "The exchange rate is unavailable right now. Check your internet connection "
+            "and try again." + SAFE
+        )
+    elif isinstance(error, requests.HTTPError):
+        message = "The exchange-rate service returned an error. Please try again later." + SAFE
+    elif isinstance(error, requests.RequestException):
+        message = (
+            "The exchange rate could not be fetched. Check your internet connection and try again."
+            + SAFE
+        )
+    else:
+        message = BAD_RATE
+    raise FinanceError(message) from error
 
 
 class Transaction:
@@ -201,12 +243,7 @@ class FinanceTracker:
             category,
             date,
         )
-        self.transactions.append(transaction)
-        try:
-            self.save_transactions()
-        except FinanceError:
-            self.transactions.pop()
-            raise
+        self._save_change(lambda: self.transactions.append(transaction), self.transactions.pop)
         return transaction
 
     def view_transactions(self):
@@ -222,34 +259,27 @@ class FinanceTracker:
         index = self._find_index(transaction_id)
         updated = Transaction(transaction_id, transaction_type, amount, category, date)
         original = self.transactions[index]
-        self.transactions[index] = updated
-        try:
-            self.save_transactions()
-        except FinanceError:
+
+        def undo():
             self.transactions[index] = original
-            raise
+
+        self._save_change(lambda: self.transactions.__setitem__(index, updated), undo)
         return updated
 
     def delete_transaction(self, transaction_id):
         """Remove one transaction from memory and from the CSV file."""
         index = self._find_index(transaction_id)
         removed = self.transactions.pop(index)
-        try:
-            self.save_transactions()
-        except FinanceError:
-            self.transactions.insert(index, removed)
-            raise
+        self._save_change(lambda: None, lambda: self.transactions.insert(index, removed))
         return removed
 
     def total_income(self):
         """Sum every Income amount loaded from the CSV file."""
-        income = sum(item.amount for item in self.transactions if item.transaction_type == "Income")
-        return round(income, 2)
+        return self._total("Income")
 
     def total_expenses(self):
         """Sum every Expense amount loaded from the CSV file."""
-        expenses = sum(item.amount for item in self.transactions if item.transaction_type == "Expense")
-        return round(expenses, 2)
+        return self._total("Expense")
 
     def balance(self):
         """Return income minus expenses."""
@@ -301,18 +331,8 @@ class FinanceTracker:
             self.transactions = loaded
         except FinanceError:
             raise
-        except FileNotFoundError as error:
-            raise FinanceError("The transactions file could not be found.") from error
-        except PermissionError as error:
-            raise FinanceError("Permission denied while reading the transactions file.") from error
-        except UnicodeError as error:
-            raise FinanceError("The transactions file must be UTF-8 text.") from error
-        except csv.Error as error:
-            raise FinanceError(
-                "The transactions file could not be read. Check that it is a valid CSV file."
-            ) from error
-        except OSError as error:
-            raise FinanceError("The transactions file could not be read.") from error
+        except (OSError, UnicodeError, csv.Error) as error:
+            storage_error(error, "reading")
 
     def save_transactions(self):
         """Write the header and every current transaction. Existing rows stay in the list."""
@@ -320,42 +340,41 @@ class FinanceTracker:
         try:
             path.parent.mkdir(parents=True, exist_ok=True)
             self._write_file(path, self.transactions)
-        except PermissionError as error:
-            raise FinanceError("Permission denied while saving the transactions file.") from error
-        except UnicodeError as error:
-            raise FinanceError("The transactions file must be UTF-8 text.") from error
-        except csv.Error as error:
-            raise FinanceError("The transactions file could not be saved.") from error
-        except OSError as error:
-            raise FinanceError("The transactions file could not be saved.") from error
+        except (OSError, UnicodeError, csv.Error) as error:
+            storage_error(error, "saving")
 
     def draw_income_expense_chart(self, figure):
         """Draw income and expenses from the loaded transactions."""
-        figure.clear()
         if not self.transactions:
             return self._chart_message(figure, NO_TRANSACTION_CHART_MESSAGE)
-        axis = figure.add_subplot(111)
-        income = self.total_income()
-        expenses = self.total_expenses()
-        axis.bar(["Income", "Expenses"], [income, expenses], color=["#0f766e", "#e11d48"], width=0.45)
-        axis.set_ylabel("EUR")
-        self._axes_only(axis)
-        self._finish_chart(figure)
-        return None
+        return self._bar_chart(
+            figure,
+            ["Income", "Expenses"],
+            [self.total_income(), self.total_expenses()],
+            ["#0f766e", "#e11d48"],
+            "EUR",
+            0.45,
+        )
 
     def draw_expense_bar_chart(self, figure):
         """Draw a bar chart of real expenses by category."""
         totals = self.expenses_by_category()
-        figure.clear()
         if not totals:
             return self._chart_message(figure, NO_EXPENSE_CHART_MESSAGE)
-        axis = figure.add_subplot(111)
-        names = list(totals.keys())
-        axis.bar(names, list(totals.values()), color="#0f766e")
-        axis.set_ylabel("Amount (EUR)")
-        self._axes_only(axis)
-        self._finish_chart(figure)
-        return None
+        return self._bar_chart(figure, list(totals), list(totals.values()), "#0f766e", "Amount (EUR)", 0.8)
+
+    def _save_change(self, apply_change, undo):
+        """Apply a list change, save the CSV, and undo the change if saving fails."""
+        apply_change()
+        try:
+            self.save_transactions()
+        except FinanceError:
+            undo()
+            raise
+
+    def _total(self, transaction_type):
+        amounts = (item.amount for item in self.transactions if item.transaction_type == transaction_type)
+        return round(sum(amounts), 2)
 
     def _next_id(self):
         if not self.transactions:
@@ -394,7 +413,17 @@ class FinanceTracker:
                     }
                 )
 
+    def _bar_chart(self, figure, labels, values, colors, ylabel, width):
+        figure.clear()
+        axis = figure.add_subplot(111)
+        axis.bar(labels, values, color=colors, width=width)
+        axis.set_ylabel(ylabel)
+        self._axes_only(axis)
+        self._finish_chart(figure)
+        return None
+
     def _chart_message(self, figure, message):
+        figure.clear()
         axis = figure.add_subplot(111)
         axis.set_axis_off()
         axis.text(0.5, 0.5, message, ha="center", va="center", fontsize=11, wrap=True, color="#12352f")
@@ -487,31 +516,8 @@ class CurrencyConverter:
             response = requests.get(url, timeout=self.timeout)
             response.raise_for_status()
             payload = response.json()
-        except requests.Timeout as error:
-            raise FinanceError(
-                "The exchange rate is unavailable right now. The request timed out. "
-                "Your transactions are not affected."
-            ) from error
-        except requests.ConnectionError as error:
-            raise FinanceError(
-                "The exchange rate is unavailable right now. Check your internet connection "
-                "and try again. Your transactions are not affected."
-            ) from error
-        except requests.HTTPError as error:
-            raise FinanceError(
-                "The exchange-rate service returned an error. Please try again later. "
-                "Your transactions are not affected."
-            ) from error
-        except requests.RequestException as error:
-            raise FinanceError(
-                "The exchange rate could not be fetched. Check your internet connection "
-                "and try again. Your transactions are not affected."
-            ) from error
-        except ValueError as error:
-            raise FinanceError(
-                "The exchange-rate service returned an unexpected response. "
-                "Your transactions are not affected."
-            ) from error
+        except (requests.RequestException, ValueError) as error:
+            api_error(error)
         rate = self._read_rate(payload, source, target)
         return {
             "source": source,
@@ -522,26 +528,12 @@ class CurrencyConverter:
         }
 
     def _read_rate(self, payload, source, target):
-        if not isinstance(payload, dict):
-            raise FinanceError(
-                "The exchange-rate service returned an unexpected response. "
-                "Your transactions are not affected."
-            )
-        if payload.get("base") != source or payload.get("quote") != target:
-            raise FinanceError(
-                "The exchange-rate service returned an unexpected response. "
-                "Your transactions are not affected."
-            )
+        if not isinstance(payload, dict) or payload.get("base") != source or payload.get("quote") != target:
+            raise FinanceError(BAD_RATE)
         try:
             rate = float(payload["rate"])
         except (KeyError, TypeError, ValueError) as error:
-            raise FinanceError(
-                "The exchange-rate service returned an unexpected response. "
-                "Your transactions are not affected."
-            ) from error
+            raise FinanceError(BAD_RATE) from error
         if rate <= 0:
-            raise FinanceError(
-                "The exchange-rate service returned an unexpected response. "
-                "Your transactions are not affected."
-            )
+            raise FinanceError(BAD_RATE)
         return rate
