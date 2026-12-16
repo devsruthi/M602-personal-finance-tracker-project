@@ -343,25 +343,26 @@ class FinanceTracker:
         except (OSError, UnicodeError, csv.Error) as error:
             storage_error(error, "saving")
 
-    def draw_income_expense_chart(self, figure):
+    def draw_income_expense_chart(self, figure, rate=1, currency="EUR"):
         """Draw income and expenses from the loaded transactions."""
         if not self.transactions:
             return self._chart_message(figure, NO_TRANSACTION_CHART_MESSAGE)
         return self._bar_chart(
             figure,
             ["Income", "Expenses"],
-            [self.total_income(), self.total_expenses()],
+            [self.total_income() * rate, self.total_expenses() * rate],
             ["#0f766e", "#e11d48"],
-            "EUR",
+            currency,
             0.45,
         )
 
-    def draw_expense_bar_chart(self, figure):
+    def draw_expense_bar_chart(self, figure, rate=1, currency="EUR"):
         """Draw a bar chart of real expenses by category."""
         totals = self.expenses_by_category()
         if not totals:
             return self._chart_message(figure, NO_EXPENSE_CHART_MESSAGE)
-        return self._bar_chart(figure, list(totals), list(totals.values()), "#0f766e", "Amount (EUR)", 0.8)
+        values = [amount * rate for amount in totals.values()]
+        return self._bar_chart(figure, list(totals), values, "#0f766e", f"Amount ({currency})", 0.28)
 
     def _save_change(self, apply_change, undo):
         """Apply a list change, save the CSV, and undo the change if saving fails."""

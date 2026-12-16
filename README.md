@@ -23,7 +23,7 @@ A single window opens. Fill in the form to add a transaction, click a row to edi
 6. Delete a transaction.
 7. See total income, total expenses, and the balance.
 8. Open two charts built from the saved transactions.
-9. Convert an amount with a live exchange rate.
+9. Switch the amounts on screen between EUR, USD, GBP, and INR.
 
 Expense categories: Food, Rent, Shopping, Transport, Entertainment, Health, Education, Other.
 
@@ -54,15 +54,15 @@ transaction_id,transaction_type,amount,category,date
 
 Dates use the form `YYYY-MM-DD`.
 
-## Currency conversion
+## Currencies
 
-The converter calls the Frankfurter API. No API key is needed.
+Amounts are saved in euros. The Currency menu at the top right switches the totals, table, form, and charts to EUR, USD, GBP, or INR. EUR is the default. The rate comes from Frankfurter and is not stored in the CSV file.
 
 ```text
-GET https://api.frankfurter.dev/v2/rate/{from}/{to}
+GET https://api.frankfurter.dev/v2/rate/EUR/{currency}
 ```
 
-Supported currencies are EUR, USD, GBP, and INR. The rate is not stored in the CSV file. If the service cannot be reached, the currency box shows a message and the rest of the window keeps working.
+A new amount is typed in the selected currency and stored as euros. If the service cannot be reached, the view stays in the previous currency and the saved transactions are not changed.
 
 ## Charts
 
