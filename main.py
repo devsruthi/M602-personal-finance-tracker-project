@@ -45,8 +45,8 @@ class FinanceApp(tk.Tk):
     def __init__(self, file_path=DATA_FILE):
         super().__init__()
         self.title("Personal Finance Tracker")
-        self.geometry("1100x720")
-        self.minsize(860, 600)
+        self.geometry("1100x800")
+        self.minsize(860, 680)
         self.configure(bg=PAGE)
         self.tracker = FinanceTracker(file_path)
         self.converter = CurrencyConverter()
@@ -135,7 +135,10 @@ class FinanceApp(tk.Tk):
         self.type_box.grid(row=0, column=1, sticky="ew", padx=8, pady=4)
         self.type_box.bind("<<ComboboxSelected>>", self._sync_categories)
         self._field(form, "Amount (EUR)", 1)
-        ttk.Entry(form, textvariable=self.amount_var, width=30).grid(row=1, column=1, sticky="ew", padx=8, pady=4)
+        amount_check = (self.register(self._amount_key), "%P", "%s")
+        ttk.Entry(
+            form, textvariable=self.amount_var, width=30, validate="key", validatecommand=amount_check
+        ).grid(row=1, column=1, sticky="ew", padx=8, pady=4)
         self._field(form, "Category", 2)
         self.category_box = ttk.Combobox(form, textvariable=self.category_var, state="readonly", width=28)
         self.category_box.grid(row=2, column=1, sticky="ew", padx=8, pady=4)
@@ -243,32 +246,54 @@ class FinanceApp(tk.Tk):
         self.fx_amount = tk.StringVar()
         self.fx_from = tk.StringVar(value="EUR")
         self.fx_to = tk.StringVar(value="INR")
-        self.fx_result = tk.StringVar(value="")
-        self._currency_row(currency, "Amount", 0, ttk.Entry(currency, textvariable=self.fx_amount, width=16))
+        self.fx_rate = tk.StringVar(value="")
+        self.fx_total = tk.StringVar(value="")
+        currency.columnconfigure(1, weight=1)
+        self._currency_row(
+            currency,
+            "Amount",
+            0,
+            ttk.Entry(currency, textvariable=self.fx_amount, width=24, validate="key", validatecommand=amount_check),
+        )
         self._currency_row(
             currency,
             "From",
             1,
-            ttk.Combobox(currency, textvariable=self.fx_from, values=SUPPORTED_CURRENCIES, state="readonly", width=14),
+            ttk.Combobox(currency, textvariable=self.fx_from, values=SUPPORTED_CURRENCIES, state="readonly", width=22),
         )
         self._currency_row(
             currency,
             "To",
             2,
-            ttk.Combobox(currency, textvariable=self.fx_to, values=SUPPORTED_CURRENCIES, state="readonly", width=14),
+            ttk.Combobox(currency, textvariable=self.fx_to, values=SUPPORTED_CURRENCIES, state="readonly", width=22),
         )
         ttk.Button(currency, text="Convert", command=self._convert, style="Save.TButton").grid(
-            row=3, column=1, sticky="w", padx=8, pady=8
+            row=3, column=1, sticky="ew", padx=8, pady=(10, 4)
         )
-        tk.Label(
-            currency,
-            textvariable=self.fx_result,
-            bg=CARD,
-            fg=INK,
+        result_box = tk.Frame(currency, bg="#e7f6f1", highlightbackground=LINE, highlightthickness=1)
+        result_box.grid(row=4, column=0, columnspan=2, sticky="ew", padx=8, pady=(8, 10))
+        result_box.grid_remove()
+        self.fx_result_box = result_box
+        self.fx_rate_label = tk.Label(
+            result_box,
+            textvariable=self.fx_rate,
+            bg="#e7f6f1",
+            fg=MUTED,
+            anchor="w",
+            font=("Helvetica", 11),
+        )
+        self.fx_rate_label.pack(fill="x", padx=14, pady=(10, 0))
+        self.fx_message = tk.Label(
+            result_box,
+            textvariable=self.fx_total,
+            bg="#e7f6f1",
+            fg=HEADER,
+            anchor="w",
             justify="left",
-            wraplength=420,
-            font=("Helvetica", 13),
-        ).grid(row=4, column=0, columnspan=2, sticky="w", padx=8, pady=(0, 8))
+            wraplength=360,
+            font=("Helvetica", 14, "bold"),
+        )
+        self.fx_message.pack(fill="x", padx=14, pady=(2, 10))
 
     def _fit_columns(self, _event=None):
         """Give every column a share of the table so Amount stays on screen."""
@@ -372,12 +397,26 @@ class FinanceApp(tk.Tk):
         canvas.bind("<Configure>", redraw)
         return canvas
 
+    def _amount_key(self, proposed, current):
+        """Allow digits and one decimal mark while typing. Reject letters and symbols."""
+        if proposed == "" or len(proposed) < len(current):
+            return True
+        separator = False
+        for character in proposed:
+            if character.isdigit():
+                continue
+            if character in ",." and not separator:
+                separator = True
+                continue
+            return False
+        return True
+
     def _field(self, parent, caption, row):
         ttk.Label(parent, text=caption).grid(row=row, column=0, sticky="w", padx=8, pady=4)
 
     def _currency_row(self, parent, caption, row, widget):
         ttk.Label(parent, text=caption).grid(row=row, column=0, sticky="w", padx=8, pady=4)
-        widget.grid(row=row, column=1, sticky="w", padx=8, pady=4)
+        widget.grid(row=row, column=1, sticky="ew", padx=8, pady=4)
 
     def _sync_categories(self, _event=None):
         values = categories_for(self.type_var.get())
@@ -480,20 +519,23 @@ class FinanceApp(tk.Tk):
             self.converter.target_currency = self.fx_to.get()
             result = self.converter.convert()
         except (ValueError, FinanceError) as error:
-            self.fx_result.set(str(error))
-            self._status(str(error), error=True)
+            self.fx_rate.set("")
+            self.fx_rate_label.pack_forget()
+            self.fx_total.set(str(error))
+            self.fx_message.configure(fg=EXPENSE, font=("Helvetica", 12, "bold"))
+            self.fx_result_box.grid()
             return
         if result["date"]:
-            rate_line = (
-                f"1 {result['source']} = {result['rate']} {result['target']} (as of {result['date']})"
-            )
+            self.fx_rate.set(f"1 {result['source']} = {result['rate']} {result['target']}   ·   {result['date']}")
         else:
-            rate_line = f"1 {result['source']} = 1 {result['target']}"
-        self.fx_result.set(
-            f"{rate_line}\n{self.converter.amount:.2f} {result['source']} = "
-            f"{result['converted']:.2f} {result['target']}"
+            self.fx_rate.set(f"1 {result['source']} = 1 {result['target']}")
+        if not self.fx_rate_label.winfo_ismapped():
+            self.fx_rate_label.pack(fill="x", padx=14, pady=(10, 0), before=self.fx_message)
+        self.fx_total.set(
+            f"{self.converter.amount:,.2f} {result['source']}   =   {result['converted']:,.2f} {result['target']}"
         )
-        self._status("Exchange rate updated.")
+        self.fx_message.configure(fg=HEADER, font=("Helvetica", 14, "bold"))
+        self.fx_result_box.grid()
 
     def _on_select(self, _event):
         if self._refreshing:

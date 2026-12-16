@@ -2,6 +2,7 @@
 
 import csv
 import math
+import re
 from datetime import datetime
 from pathlib import Path
 
@@ -59,14 +60,11 @@ def parse_transaction_type(value):
 
 
 def parse_amount(value):
-    """Return a positive amount with at most two decimal places."""
+    """Return a positive whole number or decimal. Extra places are rounded to cents."""
     text = str(value).strip().replace(",", ".")
-    try:
-        amount = float(text)
-    except (TypeError, ValueError):
-        raise ValueError("Enter an amount greater than zero.")
-    if "." in text and len(text.split(".", 1)[1]) > 2:
-        raise ValueError("Enter an amount with at most two decimal places.")
+    if not re.fullmatch(r"-?\d+(?:\.\d+)?", text):
+        raise ValueError("Enter a numeric amount.")
+    amount = float(text)
     if not math.isfinite(amount) or amount <= 0:
         raise ValueError("Enter an amount greater than zero.")
     return round(amount, 2)
