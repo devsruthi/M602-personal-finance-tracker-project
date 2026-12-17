@@ -11,6 +11,8 @@ pip install -r requirements.txt
 python main.py
 ```
 
+On Windows, use `.venv\Scripts\activate` instead of `source .venv/bin/activate`.
+
 A single window opens. Fill in the form to add a transaction, click a row to edit it, and use the chart list to switch graphs.
 
 ## What you can do
