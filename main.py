@@ -1,4 +1,4 @@
-"""Single-window personal finance tracker."""
+#personal finance tracker.
 
 import tkinter as tk
 from datetime import date
@@ -22,6 +22,7 @@ from finance_tracker import (
 )
 
 DATA_FILE = Path(__file__).resolve().parent / "data" / "transactions.csv"
+
 CHART_CHOICES = (
     "Expenses by category",
     "Income vs expenses",
@@ -41,7 +42,7 @@ SELECTED = "#ccfbf1"
 
 
 class FinanceApp(tk.Tk):
-    """One page for transactions, totals, charts, and currency conversion."""
+    #UI for transactions, totals, charts, and currency conversion.
 
     def __init__(self, file_path=DATA_FILE):
         super().__init__()
@@ -250,7 +251,6 @@ class FinanceApp(tk.Tk):
         chart_widget.pack(fill="both", expand=True, padx=8, pady=8)
 
     def _fit_columns(self, _event=None):
-        """Give every column a share of the table so Amount stays on screen."""
         if self._fitting_columns:
             return
         usable = self.tree.winfo_width() - 4
@@ -269,7 +269,6 @@ class FinanceApp(tk.Tk):
         self._align_headers()
 
     def _align_headers(self, _event=None):
-        """Place each title on the same rectangle as the cells in that column."""
         rows = self.tree.get_children()
         boxes = [self.tree.bbox(rows[0], column) for column in self.table_columns] if rows else []
         if rows and all(boxes):
@@ -287,7 +286,6 @@ class FinanceApp(tk.Tk):
             x_position += column_width
 
     def _section(self, parent, title, **grid_options):
-        """A panel whose title bar is green across the full width, with rounded top corners."""
         shell = tk.Frame(parent, bg=PAGE)
         shell.grid(**grid_options)
         shell.rowconfigure(1, weight=1)
@@ -312,7 +310,6 @@ class FinanceApp(tk.Tk):
         return body
 
     def _header_choice(self, canvas, variable, values, width, command):
-        """Put a dropdown at the right end of a green title bar."""
         box = ttk.Combobox(
             canvas, textvariable=variable, values=values, state="readonly", width=width, style="Header.TCombobox"
         )
@@ -360,7 +357,6 @@ class FinanceApp(tk.Tk):
         return canvas
 
     def _amount_key(self, proposed, current):
-        """Allow digits and one decimal mark while typing. Reject letters and symbols."""
         if proposed == "" or len(proposed) < len(current):
             return True
         separator = False
@@ -486,7 +482,7 @@ class FinanceApp(tk.Tk):
         return f"{euros * self.display_rate:.2f} {self.currency_var.get()}"
 
     def _euros(self, typed):
-        """Turn an amount typed in the selected currency into euros for the CSV file."""
+        #to convert an amount typed in the selected currency into euros for the CSV file.
         return f"{round(parse_amount(typed) / self.display_rate, 2):.2f}"
 
     def _change_currency(self, _event=None):

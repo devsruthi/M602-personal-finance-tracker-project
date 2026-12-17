@@ -1,4 +1,4 @@
-"""Classes for transactions, CSV storage, charts, and currency conversion."""
+#Classes for transactions, CSV storage, charts, and currency conversion.
 
 import csv
 import math
@@ -29,6 +29,7 @@ EXPENSE_CATEGORIES = (
 INCOME_CATEGORIES = ("Salary", "Freelance", "Gift", "Other")
 TRANSACTION_TYPES = ("Income", "Expense")
 SUPPORTED_CURRENCIES = ("EUR", "USD", "GBP", "INR")
+
 API_URL = "https://api.frankfurter.dev/v2/rate"
 
 NO_EXPENSE_CHART_MESSAGE = (
@@ -42,11 +43,11 @@ BAD_RATE = "The exchange-rate service returned an unexpected response." + SAFE
 
 
 class FinanceError(Exception):
-    """A file or exchange-rate problem the window can show without crashing."""
+    #to show finance related error messages to the user.
 
 
 def parse_transaction_id(value):
-    """Return a positive whole-number id, or raise ValueError."""
+    #to validate transaction id.
     text = str(value).strip()
     if not text.isdigit() or int(text) <= 0:
         raise ValueError("Transaction ID must be a positive whole number.")
@@ -54,7 +55,7 @@ def parse_transaction_id(value):
 
 
 def parse_transaction_type(value):
-    """Return Income or Expense, or raise ValueError."""
+    #to validate  transaction type.
     text = str(value).strip().capitalize()
     if text not in TRANSACTION_TYPES:
         raise ValueError("Transaction type must be Income or Expense.")
@@ -62,7 +63,7 @@ def parse_transaction_type(value):
 
 
 def parse_amount(value):
-    """Return a positive whole number or decimal. Extra places are rounded to cents."""
+    #to validate amount.
     text = str(value).strip().replace(",", ".")
     if not re.fullmatch(r"-?\d+(?:\.\d+)?", text):
         raise ValueError("Enter a numeric amount.")
@@ -73,7 +74,7 @@ def parse_amount(value):
 
 
 def parse_date(value):
-    """Return a YYYY-MM-DD date, or raise ValueError."""
+    #to validate date.
     text = str(value).strip()
     try:
         parsed = datetime.strptime(text, "%Y-%m-%d")
@@ -83,7 +84,7 @@ def parse_date(value):
 
 
 def parse_currency(value):
-    """Return a supported currency code, or raise ValueError."""
+    #to validate currency.
     code = str(value).strip().upper()
     if code not in SUPPORTED_CURRENCIES:
         allowed = ", ".join(SUPPORTED_CURRENCIES)
@@ -92,7 +93,7 @@ def parse_currency(value):
 
 
 def categories_for(transaction_type):
-    """Return the category list for Income or Expense."""
+    #to validate category.
     transaction_type = parse_transaction_type(transaction_type)
     if transaction_type == "Income":
         return INCOME_CATEGORIES
@@ -100,7 +101,7 @@ def categories_for(transaction_type):
 
 
 def storage_error(error, action):
-    """Turn a file problem into a message the window can show."""
+    #to show file related error messages to the user.
     if isinstance(error, PermissionError):
         message = f"Permission denied while {action} the transactions file."
     elif isinstance(error, FileNotFoundError):
@@ -119,7 +120,7 @@ def storage_error(error, action):
 
 
 def api_error(error):
-    """Turn a Frankfurter failure into a message. The CSV file is left unchanged."""
+    #to show exchange rate related error messages to the user.
     if isinstance(error, requests.Timeout):
         message = "The exchange rate is unavailable right now. The request timed out." + SAFE
     elif isinstance(error, requests.ConnectionError):
@@ -140,8 +141,7 @@ def api_error(error):
 
 
 class Transaction:
-    """One income or expense record."""
-
+    #to validate transaction.
     def __init__(self, transaction_id, transaction_type, amount, category, date):
         self._category = None
         self.transaction_id = transaction_id
@@ -206,8 +206,7 @@ class Transaction:
 
 
 class FinanceTracker:
-    """Stores transactions in memory and in data/transactions.csv."""
-
+    #Stores transactions in transactions.csv.
     def __init__(self, file_path):
         self._transactions = []
         self.file_path = file_path
@@ -235,7 +234,7 @@ class FinanceTracker:
         self._transactions = value
 
     def add_transaction(self, transaction_type, amount, category, date):
-        """Validate one transaction, append it, and save the CSV immediately."""
+
         transaction = Transaction(
             self._next_id(),
             transaction_type,
@@ -248,15 +247,15 @@ class FinanceTracker:
         return transaction
 
     def view_transactions(self):
-        """Return all transactions, oldest date first."""
+        #to view all transactions
         return sorted(self.transactions, key=lambda item: (item.date, item.transaction_id))
 
     def get_transaction(self, transaction_id):
-        """Return one transaction, or raise ValueError if the id is missing."""
+        #to get one transaction, or raise ValueError if the id is missing.
         return self.transactions[self._find_index(transaction_id)]
 
     def edit_transaction(self, transaction_id, transaction_type, amount, category, date):
-        """Replace one saved transaction and update its CSV row."""
+        #to edit one transaction.
         index = self._find_index(transaction_id)
         updated = Transaction(transaction_id, transaction_type, amount, category, date)
         original = self.transactions[index]
@@ -272,7 +271,7 @@ class FinanceTracker:
         return updated
 
     def delete_transaction(self, transaction_id):
-        """Remove one transaction from memory and from the CSV file."""
+        #to delete one transaction.
         index = self._find_index(transaction_id)
         preview = [item for position, item in enumerate(self.transactions) if position != index]
         self._require_income_covers(preview)
@@ -281,19 +280,15 @@ class FinanceTracker:
         return removed
 
     def total_income(self):
-        """Sum every Income amount loaded from the CSV file."""
         return self._total("Income")
 
     def total_expenses(self):
-        """Sum every Expense amount loaded from the CSV file."""
         return self._total("Expense")
 
     def balance(self):
-        """Return income minus expenses."""
         return round(self.total_income() - self.total_expenses(), 2)
 
     def expenses_by_category(self):
-        """Return expense totals for categories that have been used."""
         totals = {name: 0.0 for name in EXPENSE_CATEGORIES}
         for item in self.transactions:
             if item.transaction_type == "Expense":
@@ -301,7 +296,7 @@ class FinanceTracker:
         return {name: amount for name, amount in totals.items() if amount > 0}
 
     def load_transactions(self):
-        """Read the CSV file. Create an empty file with headers when it is missing."""
+        #to read the CSV file.
         path = Path(self.file_path)
         try:
             path.parent.mkdir(parents=True, exist_ok=True)
@@ -342,7 +337,6 @@ class FinanceTracker:
             storage_error(error, "reading")
 
     def save_transactions(self):
-        """Write the header and every current transaction. Existing rows stay in the list."""
         path = Path(self.file_path)
         try:
             path.parent.mkdir(parents=True, exist_ok=True)
@@ -351,7 +345,7 @@ class FinanceTracker:
             storage_error(error, "saving")
 
     def draw_income_expense_chart(self, figure, rate=1, currency="EUR"):
-        """Draw income and expenses from the loaded transactions."""
+        #to draw income and expenses from the loaded transactions.
         if not self.transactions:
             return self._chart_message(figure, NO_TRANSACTION_CHART_MESSAGE)
         return self._bar_chart(
@@ -364,7 +358,7 @@ class FinanceTracker:
         )
 
     def draw_expense_bar_chart(self, figure, rate=1, currency="EUR"):
-        """Draw a bar chart of real expenses by category."""
+        #to draw a bar chart of real expenses by category.
         totals = self.expenses_by_category()
         if not totals:
             return self._chart_message(figure, NO_EXPENSE_CHART_MESSAGE)
@@ -372,7 +366,6 @@ class FinanceTracker:
         return self._bar_chart(figure, list(totals), values, "#0f766e", f"Amount ({currency})", 0.18)
 
     def _save_change(self, apply_change, undo):
-        """Apply a list change, save the CSV, and undo the change if saving fails."""
         apply_change()
         try:
             self.save_transactions()
@@ -381,7 +374,7 @@ class FinanceTracker:
             raise
 
     def _require_income_covers(self, rows):
-        """Reject a change that would make expenses greater than income."""
+        #to reject a change that would make expenses greater than income.
         income = round(sum(item.amount for item in rows if item.transaction_type == "Income"), 2)
         expenses = round(sum(item.amount for item in rows if item.transaction_type == "Expense"), 2)
         if expenses > income:
@@ -448,7 +441,6 @@ class FinanceTracker:
         return message
 
     def _axes_only(self, axis):
-        """Keep the bottom and left spines. Hide the top and right frame lines."""
         axis.spines["top"].set_visible(False)
         axis.spines["right"].set_visible(False)
         axis.tick_params(top=False, right=False)
@@ -470,7 +462,7 @@ class FinanceTracker:
 
 
 class CurrencyConverter:
-    """Converts an amount with a live Frankfurter exchange rate."""
+    #to convert an amount with a live Frankfurter exchange rate.
 
     def __init__(self, amount=1, source_currency="EUR", target_currency="USD", timeout=10):
         self.amount = amount
@@ -517,7 +509,6 @@ class CurrencyConverter:
         self._timeout = seconds
 
     def convert(self):
-        """Fetch the current rate and return the rate, date, and converted amount."""
         source = self.source_currency
         target = self.target_currency
         amount = self.amount
