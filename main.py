@@ -164,14 +164,15 @@ class FinanceApp(tk.Tk):
         self.save_button.pack(side="left")
         ttk.Button(buttons, text="Clear", command=self._clear_form, style="Quiet.TButton").pack(side="left", padx=8)
         ttk.Button(buttons, text="Delete", command=self._delete, style="Danger.TButton").pack(side="left")
-        tk.Label(
+        self.edit_hint = tk.Label(
             form,
             text="Click a row in the table to edit it.",
             bg=CARD,
             fg=MUTED,
             font=("Helvetica", 11),
             anchor="e",
-        ).grid(row=5, column=0, columnspan=2, sticky="e", padx=8, pady=(0, 4))
+        )
+        self.edit_hint.grid(row=5, column=0, columnspan=2, sticky="e", padx=8, pady=(0, 4))
         self.status_var = tk.StringVar(value="")
         self.status_label = tk.Label(
             form,
@@ -215,6 +216,13 @@ class FinanceApp(tk.Tk):
             anchor = "e" if column == "amount" else "w"
             self.tree.column(column, width=80, minwidth=48, anchor=anchor, stretch=True)
         self.tree.grid(row=1, column=0, sticky="nsew")
+        self.empty_label = tk.Label(
+            table_body,
+            text="No records",
+            bg=CARD,
+            fg=MUTED,
+            font=("Helvetica", 13),
+        )
         scroll = ttk.Scrollbar(table_body, orient="vertical", command=self.tree.yview)
         self.tree.configure(yscrollcommand=scroll.set)
         scroll.grid(row=1, column=1, sticky="ns")
@@ -416,6 +424,12 @@ class FinanceApp(tk.Tk):
                 ),
                 tags=(item.transaction_type, "stripe" if number % 2 == 0 else "plain"),
             )
+        if visible:
+            self.empty_label.place_forget()
+            self.edit_hint.grid()
+        else:
+            self.empty_label.place(in_=self.tree, relx=0.5, rely=0.5, anchor="center")
+            self.edit_hint.grid_remove()
 
     def _draw_chart(self):
         choice = self.chart_var.get()

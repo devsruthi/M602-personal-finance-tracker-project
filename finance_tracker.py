@@ -243,6 +243,7 @@ class FinanceTracker:
             category,
             date,
         )
+        self._require_income_covers(self.transactions + [transaction])
         self._save_change(lambda: self.transactions.append(transaction), self.transactions.pop)
         return transaction
 
@@ -260,6 +261,10 @@ class FinanceTracker:
         updated = Transaction(transaction_id, transaction_type, amount, category, date)
         original = self.transactions[index]
 
+        preview = list(self.transactions)
+        preview[index] = updated
+        self._require_income_covers(preview)
+
         def undo():
             self.transactions[index] = original
 
@@ -269,6 +274,8 @@ class FinanceTracker:
     def delete_transaction(self, transaction_id):
         """Remove one transaction from memory and from the CSV file."""
         index = self._find_index(transaction_id)
+        preview = [item for position, item in enumerate(self.transactions) if position != index]
+        self._require_income_covers(preview)
         removed = self.transactions.pop(index)
         self._save_change(lambda: None, lambda: self.transactions.insert(index, removed))
         return removed
@@ -362,7 +369,7 @@ class FinanceTracker:
         if not totals:
             return self._chart_message(figure, NO_EXPENSE_CHART_MESSAGE)
         values = [amount * rate for amount in totals.values()]
-        return self._bar_chart(figure, list(totals), values, "#0f766e", f"Amount ({currency})", 0.28)
+        return self._bar_chart(figure, list(totals), values, "#0f766e", f"Amount ({currency})", 0.18)
 
     def _save_change(self, apply_change, undo):
         """Apply a list change, save the CSV, and undo the change if saving fails."""
@@ -372,6 +379,15 @@ class FinanceTracker:
         except FinanceError:
             undo()
             raise
+
+    def _require_income_covers(self, rows):
+        """Reject a change that would make expenses greater than income."""
+        income = round(sum(item.amount for item in rows if item.transaction_type == "Income"), 2)
+        expenses = round(sum(item.amount for item in rows if item.transaction_type == "Expense"), 2)
+        if expenses > income:
+            raise FinanceError(
+                "There is not enough income to cover this expense. Add income first, or enter a smaller amount."
+            )
 
     def _total(self, transaction_type):
         amounts = (item.amount for item in self.transactions if item.transaction_type == transaction_type)
@@ -418,6 +434,7 @@ class FinanceTracker:
         figure.clear()
         axis = figure.add_subplot(111)
         axis.bar(labels, values, color=colors, width=width)
+        axis.set_xlim(-0.5, len(labels) - 0.5)
         axis.set_ylabel(ylabel)
         self._axes_only(axis)
         self._finish_chart(figure)
