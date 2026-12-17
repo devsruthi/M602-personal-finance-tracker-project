@@ -43,7 +43,7 @@ BAD_RATE = "The exchange-rate service returned an unexpected response." + SAFE
 
 
 class FinanceError(Exception):
-    #to show finance related error messages to the user.
+    """Finance-related error shown to the user."""
 
 
 def parse_transaction_id(value):
