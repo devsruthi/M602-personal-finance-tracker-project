@@ -2,4 +2,3 @@ transaction_id,transaction_type,amount,category,date
 1,Income,20000.00,Salary,2026-12-16
 2,Expense,2000.00,Food,2026-12-16
 3,Expense,1000.00,Entertainment,2026-12-16
-4,Expense,7000.00,Food,2026-12-17

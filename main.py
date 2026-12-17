@@ -97,7 +97,7 @@ class FinanceApp(tk.Tk):
         picker = tk.Frame(header, bg=HEADER)
         picker.pack(side="right", padx=18, pady=8)
         tk.Label(picker, text="Currency", bg=HEADER, fg="white", font=("Helvetica", 12)).grid(
-            row=0, column=0, rowspan=2, padx=(0, 8)
+            row=0, column=0, sticky="e", padx=(0, 8)
         )
         self.currency_var = tk.StringVar(value="EUR")
         currency_box = ttk.Combobox(
@@ -105,7 +105,7 @@ class FinanceApp(tk.Tk):
         )
         currency_box.grid(row=0, column=1, sticky="ew")
         currency_box.bind("<<ComboboxSelected>>", self._change_currency)
-        self.rate_var = tk.StringVar(value="1 EUR = 1 EUR")
+        self.rate_var = tk.StringVar(value="")
         tk.Label(picker, textvariable=self.rate_var, bg=HEADER, fg="#d1fae5", font=("Helvetica", 11)).grid(
             row=1, column=1, sticky="e", pady=(4, 0)
         )
@@ -491,8 +491,11 @@ class FinanceApp(tk.Tk):
                 pass
         self.display_rate = rate
         self._shown_currency = chosen
-        shown = f"{rate:.4f}".rstrip("0").rstrip(".")
-        self.rate_var.set(f"1 EUR = {shown} {chosen}")
+        if chosen == "EUR":
+            self.rate_var.set("")
+        else:
+            shown = f"{rate:.4f}".rstrip("0").rstrip(".")
+            self.rate_var.set(f"1 EUR = {shown} {chosen}")
         self.amount_caption.set(f"Amount ({chosen})")
         amount_index = self.table_columns.index("amount")
         self.header_labels[amount_index].configure(text=f"Amount ({chosen})")
